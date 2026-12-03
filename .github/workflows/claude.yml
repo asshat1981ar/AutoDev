@@ -83,7 +83,6 @@ jobs:
           include_comments_by_actor: "asshat1981ar,coderabbitai[bot]"
           exclude_comments_by_actor: "dependabot[bot],renovate[bot]"
           claude_args: |
-            --permission-mode auto
             --model ${{ vars.CLAUDE_MODEL || 'claude-opus-5-5' }}
             --max-turns 50
             --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git status:*),Bash(git show:*),Bash(git rev-parse:*),Bash(gh pr diff:*)"

@@ -78,7 +78,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: "/adjudicate-coderabbit REPO: ${{ github.repository }} PR_NUMBER: ${{ github.event.pull_request.number }}"
           claude_args: |
-            --permission-mode auto
+            --permission-mode dontAsk
             --model ${{ vars.CLAUDE_MODEL || 'claude-sonnet-5-5' }}
             --max-turns 25
             --allowedTools "Read,Glob,Grep,Bash(gh pr diff:*)"
