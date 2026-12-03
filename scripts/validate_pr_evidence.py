@@ -71,6 +71,35 @@ def validate_body(body: str | None) -> list[str]:
     return errors
 
 
+NESTED_ANY_RE = re.compile(r"^\s{2,}- \[([ xX])\] (?P<label>.+?)\s*$", re.MULTILINE)
+
+
+def declared_json(body: str | None) -> dict:
+    """Machine-readable view of the trust-boundary declaration.
+
+    ``parse_ok`` is False when the body is missing or does not select exactly one
+    top-level declaration. ``categories`` holds the labels of checked nested boxes
+    (labels, not category keys: the mapping lives in claim_ledger_compare.py).
+    """
+    if not isinstance(body, str) or not body.strip():
+        return {"parse_ok": False, "no_impact": False, "impact": False, "categories": [], "has_commands": False}
+    visible = _strip_comments(body)
+    no_impact = _checked(TOP_LEVEL_NO_IMPACT_RE.search(visible))
+    impact = _checked(TOP_LEVEL_IMPACT_RE.search(visible))
+    categories = [
+        m.group("label")
+        for m in NESTED_ANY_RE.finditer(visible)
+        if m.group(1).lower() == "x" and m.group("label").endswith("changed")
+    ]
+    return {
+        "parse_ok": int(no_impact) + int(impact) == 1,
+        "no_impact": no_impact,
+        "impact": impact,
+        "categories": categories,
+        "has_commands": bool(_section(visible, "Commands run")),
+    }
+
+
 def validate_event(event_path: Path) -> list[str]:
     try:
         event = json.loads(event_path.read_text(encoding="utf-8"))
@@ -84,9 +113,21 @@ def validate_event(event_path: Path) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    emit_path: Path | None = None
+    if len(argv) == 4 and argv[2] == "--emit-json":
+        emit_path = Path(argv[3])
+        argv = argv[:2]
     if len(argv) != 2:
-        print("usage: validate_pr_evidence.py <github-event-json>", file=sys.stderr)
+        print("usage: validate_pr_evidence.py <github-event-json> [--emit-json PATH]", file=sys.stderr)
         return 2
+
+    if emit_path is not None:
+        try:
+            event = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
+            body = (event.get("pull_request") or {}).get("body")
+        except (OSError, json.JSONDecodeError, AttributeError):
+            body = None
+        emit_path.write_text(json.dumps(declared_json(body), indent=2) + "\n", encoding="utf-8")
 
     errors = validate_event(Path(argv[1]))
     if errors:

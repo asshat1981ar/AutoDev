@@ -37,6 +37,7 @@ AGENTS = ROOT / "AGENTS.md"
 PLANS = ROOT / "PLANS.md"
 HARNESS_PROFILE_DOC = ROOT / "docs/harness/profile-fabric-v0.md"
 HARNESS_BUILTINS = ROOT / "crates/forge-core/src/harness/builtins.rs"
+BOUNDARY_MAP = ROOT / "scripts/boundary_map.json"
 
 REPRODUCIBLE_SCRIPT = ROOT / "scripts/verify_reproducible.sh"
 CANONICAL_CI_FRAGMENTS = [
@@ -171,6 +172,38 @@ def check_plans_contract(
         errors.append(f"PLANS.md drift: missing required fragment {fragment!r}")
     if verbose and not missing:
         print("[ok] PLANS.md durable ExecPlan contract")
+
+
+def check_boundary_map(
+    errors: list[str],
+    verbose: bool,
+    map_path: Path = BOUNDARY_MAP,
+    agents_path: Path = AGENTS,
+) -> None:
+    """One-directional literal check: every forgecore/control_plane/kmp path in boundary_map.json
+    must still appear in AGENTS.md section 1. The protocol entry is template-derived and skipped."""
+    if not map_path.is_file():
+        errors.append("boundary map drift: scripts/boundary_map.json is missing")
+        return
+    try:
+        raw = json.loads(_read(map_path))
+    except json.JSONDecodeError as exc:
+        errors.append(f"boundary map drift: scripts/boundary_map.json is not valid JSON ({exc})")
+        return
+    agents_text = _read(agents_path) if agents_path.is_file() else ""
+    problems = 0
+    for category in ("forgecore", "control_plane", "kmp"):
+        for glob in raw.get(category, []):
+            literal = glob[:-3] if glob.endswith("/**") else glob
+            # AGENTS.md lists the Kotlin modules as `kotlin/mpp-core`, `mpp-codegraph`, ...
+            needle = literal.rsplit("/", 1)[-1] if literal.startswith("kotlin/") else literal
+            if needle not in agents_text:
+                problems += 1
+                errors.append(
+                    f"boundary map drift: {category} path {glob!r} is not in AGENTS.md section 1"
+                )
+    if verbose and not problems:
+        print("[ok] boundary_map.json matches AGENTS.md section 1")
 
 
 def _registered_harness_profile_ids(source: str) -> tuple[list[str], str | None]:
@@ -619,6 +652,7 @@ def main() -> int:
 
     check_plans_contract(errors, args.verbose)
     check_harness_profile_fabric(errors, args.verbose)
+    check_boundary_map(errors, args.verbose)
     check_referenced_files_exist(errors, args.verbose)
     check_forbidden_files(errors, args.verbose)
     check_workspace_members(errors, args.verbose)

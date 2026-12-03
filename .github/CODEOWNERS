@@ -1,0 +1,7 @@
+# Claim ledger: the comparator, its boundary map and its workflow decide a (future) required check.
+# The sole owner is also the only maintainer; admin bypass applies, so this never blocks them.
+/scripts/boundary_map.json @asshat1981ar
+/scripts/claim_ledger_compare.py @asshat1981ar
+/scripts/validate_pr_evidence.py @asshat1981ar
+/.github/workflows/claim-ledger.yml @asshat1981ar
+/.github/CODEOWNERS @asshat1981ar
