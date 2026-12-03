@@ -403,12 +403,12 @@ mod tests {
         })
         .to_string();
         let calls = Cell::new(0u32);
-        let provider = LunaRouteProvider::admitted(admitted_request, catalog, soon(), |_r| {
+        let Ok(provider) = LunaRouteProvider::admitted(admitted_request, catalog, soon(), |_r| {
             calls.set(calls.get() + 1);
             Ok(resp(&model, &hostile))
-        })
-        .ok()
-        .expect("admitted");
+        }) else {
+            panic!("the captured request must be admitted");
+        };
         let bound = BoundTo {
             inner: &provider,
             max_tokens: 256,
