@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "note": "Single source of truth for admission limits that Python (phase3/contract.py) and Rust (integrations/forgecore/lunaroute.rs) must enforce identically. Both sides are tested against this file; change it only together with both implementations.",
+  "shared": {
+    "max_expiry_secs": 300,
+    "min_tokens": 1,
+    "max_tokens_cap": 2048,
+    "max_prompt_bytes": 24000,
+    "max_candidate_bytes": 100000
+  },
+  "python_only": {
+    "cost_cents": 0,
+    "model_id_max_len": 200,
+    "issued_at_skew_secs": 5,
+    "ledger_retention_secs": 86400,
+    "attestation_freshness_secs": 86400
+  }
+}

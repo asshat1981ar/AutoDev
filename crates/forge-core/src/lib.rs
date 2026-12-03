@@ -23,6 +23,7 @@ pub mod execute;
 mod git;
 pub mod harness;
 pub mod hybrid_simulation;
+pub mod lunaroute;
 pub mod model;
 pub mod model_assignment;
 pub mod orchestrator;
