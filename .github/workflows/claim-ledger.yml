@@ -1,0 +1,79 @@
+name: claim-ledger
+
+# Deterministic floor: compare the PR's declared trust-boundary claims with the paths it touches.
+# No model, no secrets. The comparator and boundary map come from the BASE commit (trusted/), the PR
+# head is checked out as data only. Runs for drafts and forks too, so the check cannot be "skipped".
+# CLAIM_LEDGER_MODE (repo variable): warn (default, never blocks) or enforce (a boundary lie is red).
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened, edited]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  floor:
+    name: claim-ledger / floor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    concurrency:
+      group: claim-ledger-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      MODE: ${{ vars.CLAIM_LEDGER_MODE || 'warn' }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Checkout base (trusted scripts)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+      - name: Checkout head (data only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare declared claims with touched paths
+        run: |
+          set -u
+          out="$RUNNER_TEMP/claim-ledger"
+          mkdir -p "$out"
+          script=trusted/scripts/claim_ledger_compare.py
+          map=trusted/scripts/boundary_map.json
+          if [ ! -f "$script" ] || [ ! -f "$map" ]; then
+            # Bootstrap: the PR that introduces the ledger, and PRs opened before it merged.
+            echo "::warning::claim-ledger / floor: comparator or map missing at base ($BASE_SHA)"
+            echo "declared: n/a | derived: n/a (comparator not on base yet)" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$MODE" = "enforce" ]; then exit 1; fi
+            exit 0
+          fi
+          git -C head diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" > "$out/changed.txt"
+          git -C head diff --no-renames --unified=0 "$BASE_SHA...$HEAD_SHA" -- '*.rs' > "$out/rs.patch" || true
+          rc=0
+          python3 -I "$script" \
+            --event "$GITHUB_EVENT_PATH" \
+            --map "$map" \
+            --changed-files "$out/changed.txt" \
+            --patch "$out/rs.patch" \
+            --mode "$MODE" \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --ledger "$out/ledger.json" || rc=$?
+          if [ "$rc" -eq 0 ]; then exit 0; fi
+          if [ "$rc" -eq 1 ]; then exit 1; fi
+          echo "::warning::claim-ledger / floor crashed (exit $rc)"
+          if [ "$MODE" = "enforce" ]; then exit 1; fi
+          exit 0
+      - name: Upload ledger (hashes and counts only)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: claim-ledger
+          path: ${{ runner.temp }}/claim-ledger/ledger.json
+          if-no-files-found: ignore
+          retention-days: 14

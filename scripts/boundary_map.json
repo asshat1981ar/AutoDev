@@ -1,0 +1,18 @@
+{
+  "_provenance": "forgecore, control_plane and kmp are transcribed from AGENTS.md section 1 and checked against it by scripts/check_harness_drift.py. protocol is template-derived (PR template 'Protocol identity / provenance / evidence changed') and is not compared with AGENTS.md.",
+  "forgecore": ["crates/forge-core/src/**"],
+  "control_plane": [
+    "crates/autodev-server/**",
+    "web/command-center/**",
+    "scripts/autodev-cli.py",
+    "services/livekit-agent/**"
+  ],
+  "protocol": ["protocols/**", "schemas/**"],
+  "kmp": [
+    "kotlin/mpp-core/**",
+    "kotlin/mpp-codegraph/**",
+    "kotlin/mpp-server/**",
+    "kotlin/mpp-ui/**",
+    "kotlin/android-command-center/**"
+  ]
+}
